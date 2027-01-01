@@ -2,6 +2,10 @@
 
 A city's turn and what goes with it, as a library for a ruleset's city rules:
 
+- `lib/cityRules`: `cityRules(prefix, game, options)`, the rules of a city's life ready made, by what they're for
+  (`created`, `captured`, `grow`…), each with the id `<prefix>:city/…`. What differs between games is in `options`.
+  `produceWithSupport(ProductionSupportType, game)` is its `produce` for cities that pay for their units. The rest of
+  `lib` is what these rules are made of, for a ruleset that wants its own.
 - `lib/processYield`: `storeFood(food, city, cityGrowthRegistry)` puts a city's food for the turn into its store and
   checks it. `buildWithProduction(production, city, cityYields, ProductionSupportType, cityBuildRegistry, ruleRegistry)`
   puts its production into its build and checks it: while production net of unit support is below 0, the units it
@@ -50,5 +54,5 @@ A city's turn and what goes with it, as a library for a ruleset's city rules:
 The yield types a ruleset pays unit support with are passed in (`FoodSupportType`, `ProductionSupportType`: a yield
 that knows its `unit()`).
 
-A library: it registers no rules (`Rules/SpecialistAvailable` is a rule type for a ruleset to register). The ruleset decides the rules, their ids and order, and when each runs. See
-`civ1-city` for Civilization's.
+A library: it registers no rules (`Rules/SpecialistAvailable` is a rule type for a ruleset to register). The ruleset
+registers what it wants of `cityRules`, or makes its own, as `civ1-city` does.

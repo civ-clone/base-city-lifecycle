@@ -144,9 +144,12 @@ export interface CityRulesOptions {
   mostWorkers?: number;
   /** What units a city feeds, and what they cost it to build and keep, if they do. */
   UnitSupportFood?: UnitYieldType;
-  /** What a turn's production does, if it isn't to be built with as it is. */
+  /** What a turn's production does: `produceWithSupport` where a city pays for its units with it. */
   produce: (production: Production, city: City, yields: Yield[]) => void;
-  /** Whether a city is only its player's in name: no food is stored there, though what's short is still taken. */
+  /**
+   * Whether a city is in disorder, when it stores no food, though what's short is still taken. Only of food: `produce`
+   *  decides for production, and `produceWithSupport` asks the `CivilDisorder` rules, as this does by default.
+   */
   inDisorder?: (city: City, yields: Yield[]) => boolean;
 }
 
@@ -246,7 +249,13 @@ export const cityRules = (
       );
     },
     release = (cityGrowth: CityGrowth): void => {
-      releaseCitizens(cityGrowth.city(), cityGrowth, workedTiles, specialists);
+      releaseCitizens(
+        cityGrowth.city(),
+        cityGrowth,
+        workedTiles,
+        specialists,
+        availableSpecialists
+      );
     };
 
   return {

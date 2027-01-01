@@ -18,6 +18,7 @@
     "ts:compile": "tsc --build tsconfig.json"
   },
   "devDependencies": {
+    "@civ-clone/core-city-improvement": "^0.1.9",
     "@civ-clone/core-terrain": "^0.1.0",
     "@civ-clone/core-world-generator": "^0.1.14",
     "@civ-clone/library-city": "0.1.4",
@@ -38,7 +39,7 @@
     "@civ-clone/base-terrain-yield-production": "^0.1.0",
     "@civ-clone/base-terrain-yield-trade": "^0.1.0",
     "@civ-clone/base-unit-type-land": "^0.1.0",
-    "@civ-clone/core-city": "^0.1.25",
+    "@civ-clone/core-city": "^0.1.27",
     "@civ-clone/core-city-build": "^0.1.22",
     "@civ-clone/core-city-growth": "^0.1.6",
     "@civ-clone/core-city-happiness": "^0.1.2",
