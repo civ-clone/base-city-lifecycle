@@ -51,6 +51,9 @@ A city's turn and what goes with it, as a library for a ruleset's city rules:
   - as many are placed as work: `workingCitizens(city, cityGrowth, ruleRegistry)`, the city's size less what its
     `CitizensIdle` rules (`Rules/CitizensIdle`) say do nothing. `settleCitizens(city, …)` takes their jobs from those now
     idle, and finds some for those who no longer are, when what the rules go by changes;
+  - a city has the specialists its `FreeSpecialists` rules (`Rules/FreeSpecialists`) give it besides its own citizens:
+    `freeSpecialists(city, ruleRegistry)` of them leave nobody the fewer to work the land. `citizenCount` counts them,
+    and `ownCitizenCount` doesn't;
   - a `SpecialistLimit` rule (`Rules/SpecialistLimit`) says how many of a kind a city may have at once. There's never
     another made than there's room for, and one too many becomes one of another kind with room, as one refused does.
 - `lib/created`: `registerCityBuild`, `registerCityGrowth` and `workCityTile(city, ...)`, which takes the new city's
@@ -63,5 +66,5 @@ A city's turn and what goes with it, as a library for a ruleset's city rules:
 The yield types a ruleset pays unit support with are passed in (`FoodSupportType`, `ProductionSupportType`: a yield
 that knows its `unit()`).
 
-A library: it registers no rules. `Rules/SpecialistAvailable`, `Rules/SpecialistLimit` and `Rules/CitizensIdle` are rule
-types for a ruleset to register. The ruleset registers what it wants of `cityRules`, or makes its own, as `civ1-city` does.
+A library: it registers no rules. `Rules/SpecialistAvailable`, `Rules/SpecialistLimit`, `Rules/FreeSpecialists` and
+`Rules/CitizensIdle` are rule types for a ruleset to register. The ruleset registers what it wants of `cityRules`, or makes its own, as `civ1-city` does.

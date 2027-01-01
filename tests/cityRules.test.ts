@@ -6,6 +6,7 @@ import Criterion from '@civ-clone/core-rule/Criterion';
 import Moved from '@civ-clone/core-unit/Rules/Moved';
 import ProcessYield from '@civ-clone/core-city/Rules/ProcessYield';
 import CitizensIdle from '../Rules/CitizensIdle';
+import FreeSpecialists from '../Rules/FreeSpecialists';
 import SpecialistAvailable from '../Rules/SpecialistAvailable';
 import TileReassigned from '@civ-clone/core-city/Rules/TileReassigned';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
@@ -519,6 +520,45 @@ describe('cityRules', (): void => {
     city.capture(rival);
     expect(game.workedTiles.getByCity(city)).lengthOf(2);
     expect(game.specialists.getByCity(city)).lengthOf(0);
+  });
+
+  it('should have a city’s captor work the land with those who are no longer free', async (): Promise<void> => {
+    const { found, game, player, rival } = await setUp({
+        shrinksWhenCaptured: () => false,
+      }),
+      city = found(),
+      growth = game.cityGrowth.getByCity(city),
+      placed = (): number[] => [
+        game.workedTiles.getByCity(city).length - 1,
+        game.specialists.getByCity(city).length,
+      ];
+
+    game.rules.register(
+      new FreeSpecialists(
+        new Effect((asked) => (asked.player() === player ? 2 : 0))
+      ) as any
+    );
+    growth.grow();
+    growth.grow();
+    expect(placed()).to.eql([3, 2]);
+    city.capture(rival);
+    expect(placed()).to.eql([3, 0]);
+  });
+
+  it('should have those free with a bigger city, whoever’s idle in it', async (): Promise<void> => {
+    const { found, game } = await setUp(),
+      city = found(),
+      growth = game.cityGrowth.getByCity(city);
+
+    game.rules.register(
+      new CitizensIdle(new Effect(() => growth.size() - 1)) as any,
+      new FreeSpecialists(new Effect(() => growth.size() - 1)) as any
+    );
+    growth.grow();
+    expect([
+      game.workedTiles.getByCity(city).length - 1,
+      game.specialists.getByCity(city).length,
+    ]).to.eql([1, 1]);
   });
 
   it('should take a tile from a city as somebody in the way moves onto it', async (): Promise<void> => {
