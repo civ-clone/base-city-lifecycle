@@ -2,6 +2,7 @@ import * as jobs from '../lib/assignWorkers';
 import AvailableSpecialistRegistry from '@civ-clone/core-city/AvailableSpecialistRegistry';
 import CanBeWorked from '@civ-clone/core-city/Rules/CanBeWorked';
 import CitizensIdle from '../Rules/CitizensIdle';
+import FreeSpecialists from '../Rules/FreeSpecialists';
 import City from '@civ-clone/core-city/City';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -75,6 +76,9 @@ const found = (size: number, ...worth: number[]) => {
       ),
     idle: (count: () => number): void =>
       rules.register(new CitizensIdle(new Effect(count))),
+    free: (count: () => number): void =>
+      rules.register(new FreeSpecialists(new Effect(count))),
+    grow: () => jobs.assignWorker(city, ...registries),
     assign: () => jobs.assignWorkers(city, ...registries),
     click: (tile: any) => jobs.changeWorkedTile(city, tile, ...registries),
     assignBy: (given: RuleRegistry) =>
@@ -300,5 +304,78 @@ describe('SpecialistLimit', (): void => {
     limit(Priest, 0);
     settle();
     expect(kinds()).to.have.members(['Scholar', 'Scientist']);
+  });
+});
+
+describe('FreeSpecialists', (): void => {
+  it('should have them besides whoever works the land', (): void => {
+    const { assign, free, kinds, limit, settle, working } = found(2, 5, 4, 3);
+    let count = 2;
+
+    limit(Citizen, 1);
+    free(() => count);
+    assign();
+    expect(working()).to.eql(['worth 5', 'worth 4']);
+    expect(kinds()).to.eql(['Citizen', 'Scientist']);
+
+    // Nobody leaves the land for them as they go.
+    count = 1;
+    settle();
+    expect(working()).lengthOf(2);
+    expect(kinds()).lengthOf(1);
+    count = -3;
+    settle();
+    expect(working()).lengthOf(2);
+    expect(kinds()).to.eql([]);
+  });
+
+  it('should be what those with no land to work add to', (): void => {
+    const { assign, free, kinds, working } = found(3, 5);
+
+    free(() => 1);
+    assign();
+    expect(working()).to.eql(['worth 5']);
+    expect(kinds()).lengthOf(3);
+  });
+
+  it('should be there whoever won’t work, and however the city grows and shrinks', (): void => {
+    const { assign, free, grow, idle, kinds, resize, settle, working } = found(
+      1,
+      5,
+      4,
+      3
+    );
+    let angry = 0;
+
+    idle(() => angry);
+    free(() => 1);
+    assign();
+    resize(2);
+    grow();
+    // There's nobody more to put to work.
+    grow();
+    expect([working().length, kinds().length]).to.eql([2, 1]);
+    angry = 2;
+    settle();
+    expect([working().length, kinds().length]).to.eql([0, 1]);
+    angry = 0;
+    settle();
+    resize(1);
+    settle();
+    expect([working().length, kinds().length]).to.eql([1, 1]);
+  });
+
+  it('should take a citizen from the land for each more, and give the land one back', (): void => {
+    const { assign, click, free, kinds, tiles, working } = found(2, 5, 4, 3);
+
+    free(() => 1);
+    assign();
+    expect(click(tiles[0])).to.equal('removed');
+    expect([working(), kinds().length]).to.eql([['worth 4'], 2]);
+    expect(click(tiles[2])).to.equal('added');
+    expect([working().length, kinds().length]).to.eql([2, 1]);
+    expect(click(tiles[0])).to.equal('reassigned');
+    expect(working()).to.eql(['worth 5', 'worth 4']);
+    expect(kinds()).lengthOf(1);
   });
 });

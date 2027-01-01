@@ -1,7 +1,8 @@
 // Lifted from library-city 0.1.4 (`lib/assignWorkers.ts`), so a game's rules can place a city's citizens without
 //  depending on library-city (civ-clone/web-renderer Civ2 M2a, R3b). Since then, it asks what each square gives the city
 //  (`City#tileYields`, with its `CityTileYield` rules), which specialists the city may have and how many
-//  (`SpecialistAvailable`, `SpecialistLimit`), and who won't work (`CitizensIdle`). With none of those rules registered
+//  (`SpecialistAvailable`, `SpecialistLimit`), which of those are nobody of its own (`FreeSpecialists`), and who won't
+//  work (`CitizensIdle`). With none of those rules registered
 //  it does exactly what library-city 0.1.4's does.
 import {
   AvailableSpecialistRegistry,
@@ -31,6 +32,7 @@ import City from '@civ-clone/core-city/City';
 import CityTileYield from '@civ-clone/core-city/Rules/CityTileYield';
 import { IYieldMap } from '@civ-clone/core-world/Tile';
 import CitizensIdle from '../Rules/CitizensIdle';
+import FreeSpecialists from '../Rules/FreeSpecialists';
 import SpecialistAvailable from '../Rules/SpecialistAvailable';
 import SpecialistLimit from '../Rules/SpecialistLimit';
 import Tile from '@civ-clone/core-world/Tile';
@@ -51,6 +53,31 @@ export const citizenCount = (
 ): number =>
   workedTileRegistry.getByCity(city).length +
   specialistRegistry.getByCity(city).length;
+
+/** How many of `city`'s specialists are none of its own citizens, if it has so many: by its `FreeSpecialists` rules. */
+export const freeSpecialists = (
+  city: City,
+  ruleRegistry: RuleRegistry = city.ruleRegistry()
+): number =>
+  Math.max(
+    0,
+    ruleRegistry
+      .process(FreeSpecialists, city)
+      .reduce((total: number, more: number): number => total + more, 0)
+  );
+
+/** `citizenCount`, without the specialists who are none of the city's own (`freeSpecialists`). */
+export const ownCitizenCount = (
+  city: City,
+  workedTileRegistry: WorkedTileRegistry = workedTileRegistryInstance,
+  specialistRegistry: SpecialistRegistry = specialistRegistryInstance,
+  ruleRegistry: RuleRegistry = city.ruleRegistry()
+): number =>
+  citizenCount(city, workedTileRegistry, specialistRegistry) -
+  Math.min(
+    specialistRegistry.getByCity(city).length,
+    freeSpecialists(city, ruleRegistry)
+  );
 
 /** How many of `city`'s citizens work: all of them, less any a `CitizensIdle` rule says do nothing. */
 export const workingCitizens = (
@@ -469,16 +496,21 @@ export const assignWorkers: (
   ruleRegistry?: RuleRegistry
 ): void => {
   const cityGrowth = cityGrowthRegistry.getByCity(city),
-    placed = () =>
-      citizenCount(city, workedTileRegistry, specialistRegistry) >=
-      workingCitizens(city, cityGrowth, ruleRegistry) + 1;
+    most = workingCitizens(city, cityGrowth, ruleRegistry) + 1;
 
   getHighestValueAvailableCityTiles(
     city,
     playerWorldRegistry,
     workedTileRegistry
   ).some((tile) => {
-    if (placed()) {
+    if (
+      ownCitizenCount(
+        city,
+        workedTileRegistry,
+        specialistRegistry,
+        ruleRegistry
+      ) >= most
+    ) {
       return true;
     }
 
@@ -487,8 +519,10 @@ export const assignWorkers: (
     return false;
   });
 
+  // The land first, and then whoever's left, with those the city has besides.
   while (
-    !placed() &&
+    citizenCount(city, workedTileRegistry, specialistRegistry) <
+      most + freeSpecialists(city, ruleRegistry) &&
     addSpecialist(
       city,
       specialistRegistry,
@@ -523,7 +557,7 @@ export const assignWorker: (
 
   if (
     rules.get(CitizensIdle).length > 0 &&
-    citizenCount(city, workedTileRegistry, specialistRegistry) >
+    ownCitizenCount(city, workedTileRegistry, specialistRegistry, rules) >
       workingCitizens(city, cityGrowthRegistry.getByCity(city), rules)
   ) {
     return;
@@ -621,7 +655,15 @@ export const changeWorkedTile: (
     return 'none';
   }
 
-  if (citizenCount(city, workedTileRegistry, specialistRegistry) >= size + 1) {
+  if (
+    ownCitizenCount(
+      city,
+      workedTileRegistry,
+      specialistRegistry,
+      ruleRegistry
+    ) >=
+    size + 1
+  ) {
     removeSpecialist(
       city,
       specialistRegistry,
@@ -648,11 +690,18 @@ export const releaseCitizens = (
   availableSpecialistRegistry: AvailableSpecialistRegistry = availableSpecialistRegistryInstance,
   ruleRegistry?: RuleRegistry
 ): void => {
-  const specialists = specialistRegistry.getByCity(city);
+  const specialists = specialistRegistry.getByCity(city),
+    // Nobody else would have their job if they gave it up.
+    free = freeSpecialists(city, ruleRegistry);
 
   while (
-    specialists.length > 0 &&
-    citizenCount(city, workedTileRegistry, specialistRegistry) >
+    specialists.length > free &&
+    ownCitizenCount(
+      city,
+      workedTileRegistry,
+      specialistRegistry,
+      ruleRegistry
+    ) >
       workingCitizens(city, cityGrowth, ruleRegistry) + 1
   ) {
     specialistRegistry.unregister(specialists.pop()!);

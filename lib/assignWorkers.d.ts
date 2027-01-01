@@ -20,6 +20,18 @@ export declare const citizenCount: (
   workedTileRegistry?: WorkedTileRegistry,
   specialistRegistry?: SpecialistRegistry
 ) => number;
+/** How many of `city`'s specialists are none of its own citizens, if it has so many: by its `FreeSpecialists` rules. */
+export declare const freeSpecialists: (
+  city: City,
+  ruleRegistry?: RuleRegistry
+) => number;
+/** `citizenCount`, without the specialists who are none of the city's own (`freeSpecialists`). */
+export declare const ownCitizenCount: (
+  city: City,
+  workedTileRegistry?: WorkedTileRegistry,
+  specialistRegistry?: SpecialistRegistry,
+  ruleRegistry?: RuleRegistry
+) => number;
 /** How many of `city`'s citizens work: all of them, less any a `CitizensIdle` rule says do nothing. */
 export declare const workingCitizens: (
   city: City,
