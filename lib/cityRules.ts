@@ -19,6 +19,8 @@ import {
   citizenCount,
   reassignWorkers,
   releaseCitizens,
+  settleCitizens,
+  workingCitizens,
 } from './assignWorkers';
 import { buildWithProduction, storeFood } from './processYield';
 import {
@@ -57,6 +59,7 @@ import BuildingComplete from '@civ-clone/core-city-build/Rules/BulidingComplete'
 import BuildingHeld from '@civ-clone/core-city-build/Rules/BuildingHeld';
 import CanBeWorked from '@civ-clone/core-city/Rules/CanBeWorked';
 import Captured from '@civ-clone/core-city/Rules/Captured';
+import CitizensIdle from '../Rules/CitizensIdle';
 import City from '@civ-clone/core-city/City';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import CivilDisorder from '@civ-clone/core-city-happiness/Rules/CivilDisorder';
@@ -232,6 +235,8 @@ export const cityRules = (
         .forEach((improvement): void => {
           rules.process(Removed, city.tile(), improvement);
         }),
+    working = (cityGrowth: CityGrowth): number =>
+      workingCitizens(cityGrowth.city(), cityGrowth, rules),
     citizens = (city: City): number =>
       citizenCount(city, workedTiles, specialists),
     fedUnit = (cityGrowth: CityGrowth): Unit | null =>
@@ -245,16 +250,33 @@ export const cityRules = (
         growths,
         workedTiles,
         specialists,
-        availableSpecialists
+        availableSpecialists,
+        rules
       );
     },
+    someAreIdle = (): boolean => rules.get(CitizensIdle).length > 0,
+    settle = (cityGrowth: CityGrowth): void =>
+      settleCitizens(
+        cityGrowth.city(),
+        playerWorlds,
+        growths,
+        workedTiles,
+        specialists,
+        availableSpecialists,
+        rules
+      ),
+    // A change in size can change how many are idle by more than the one citizen, so where any can be, everybody's seen
+    //  to.
+    settleOr = (cityGrowth: CityGrowth, place: () => void): void =>
+      someAreIdle() ? settle(cityGrowth) : place(),
     release = (cityGrowth: CityGrowth): void => {
       releaseCitizens(
         cityGrowth.city(),
         cityGrowth,
         workedTiles,
         specialists,
-        availableSpecialists
+        availableSpecialists,
+        rules
       );
     };
 
@@ -417,7 +439,8 @@ export const cityRules = (
               growths,
               workedTiles,
               specialists,
-              availableSpecialists
+              availableSpecialists,
+              rules
             );
           }
         })
@@ -660,16 +683,19 @@ export const cityRules = (
         ),
         new Criterion(
           (cityGrowth: CityGrowth): boolean =>
-            citizens(cityGrowth.city()) < cityGrowth.size() + 1
+            citizens(cityGrowth.city()) < working(cityGrowth) + 1
         ),
         new Effect((cityGrowth: CityGrowth): void => {
-          assignWorker(
-            cityGrowth.city(),
-            playerWorlds,
-            growths,
-            workedTiles,
-            specialists,
-            availableSpecialists
+          settleOr(cityGrowth, () =>
+            assignWorker(
+              cityGrowth.city(),
+              playerWorlds,
+              growths,
+              workedTiles,
+              specialists,
+              availableSpecialists,
+              rules
+            )
           );
         })
       ),
@@ -680,17 +706,24 @@ export const cityRules = (
         ),
         new Criterion(
           (cityGrowth: CityGrowth): boolean =>
-            citizens(cityGrowth.city()) < cityGrowth.size() + 1
+            citizens(cityGrowth.city()) < working(cityGrowth) + 1
         ),
         new Effect((cityGrowth: CityGrowth): void => {
-          addSpecialist(cityGrowth.city(), specialists, availableSpecialists);
+          settleOr(cityGrowth, () =>
+            addSpecialist(
+              cityGrowth.city(),
+              specialists,
+              availableSpecialists,
+              rules
+            )
+          );
         })
       ),
       new Grow(
         id('city/grow/reduce-workers'),
         new Criterion(
           (cityGrowth: CityGrowth): boolean =>
-            citizens(cityGrowth.city()) > cityGrowth.size() + 1
+            citizens(cityGrowth.city()) > working(cityGrowth) + 1
         ),
         new Effect(release)
       ),
@@ -718,9 +751,17 @@ export const cityRules = (
         ),
         new Criterion(
           (cityGrowth: CityGrowth): boolean =>
-            citizens(cityGrowth.city()) > cityGrowth.size() + 1
+            citizens(cityGrowth.city()) > working(cityGrowth) + 1
         ),
         new Effect(release)
+      ),
+      new Shrink(
+        id('city/shrink/settle-citizens'),
+        new Criterion(
+          (cityGrowth: CityGrowth): boolean =>
+            cityGrowth.size() > 0 && someAreIdle()
+        ),
+        new Effect(settle)
       ),
       // With what caused it, so a listener can tell Settlers built from a battle lost.
       new Shrink(

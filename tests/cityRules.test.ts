@@ -5,6 +5,7 @@ import CanBeWorked from '@civ-clone/core-city/Rules/CanBeWorked';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Moved from '@civ-clone/core-unit/Rules/Moved';
 import ProcessYield from '@civ-clone/core-city/Rules/ProcessYield';
+import CitizensIdle from '../Rules/CitizensIdle';
 import SpecialistAvailable from '../Rules/SpecialistAvailable';
 import TileReassigned from '@civ-clone/core-city/Rules/TileReassigned';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
@@ -458,6 +459,66 @@ describe('cityRules', (): void => {
     expect(
       game.specialists.getByCity(city).map(({ constructor }) => constructor)
     ).to.eql([Idler]);
+  });
+
+  it('should give no job to a citizen who won’t work', async (): Promise<void> => {
+    let idle = 1;
+
+    const { found, game } = await setUp(),
+      city = found(),
+      growth = game.cityGrowth.getByCity(city),
+      placed = (): number[] => [
+        game.workedTiles.getByCity(city).length - 1,
+        game.specialists.getByCity(city).length,
+      ];
+
+    expect(placed()).to.eql([1, 0]);
+    game.rules.register(new CitizensIdle(new Effect(() => idle)) as any);
+    growth.grow();
+    expect(placed()).to.eql([1, 0]);
+    // Growing can set off others.
+    idle = 3;
+    growth.grow();
+    expect(placed()).to.eql([0, 0]);
+    // Everybody's willing again with a citizen fewer, and all three have work.
+    idle = 0;
+    growth.shrink();
+    expect(growth.size()).to.equal(2);
+    expect(placed()).to.eql([2, 0]);
+
+    idle = 1;
+    growth.grow();
+    idle = 0;
+    growth.grow();
+    expect(placed()).to.eql([4, 0]);
+  });
+
+  it('should let those go who won’t work for a city’s captor, specialists first', async (): Promise<void> => {
+    const { found, game, rival } = await setUp({
+        shrinksWhenCaptured: () => false,
+      }),
+      city = found(),
+      growth = game.cityGrowth.getByCity(city);
+
+    growth.grow();
+    growth.grow();
+    growth.grow();
+    game.workedTiles
+      .getByCity(city)
+      .filter((workedTile) => workedTile.tile() !== city.tile())
+      .slice(1)
+      .forEach((workedTile) => {
+        game.workedTiles.unregister(workedTile);
+        game.specialists.register(new Idler(city));
+      });
+    game.rules.register(
+      new CitizensIdle(
+        new Effect((asked) => (asked.player() === rival ? 3 : 0))
+      ) as any
+    );
+    city.capture(rival);
+    expect(game.workedTiles.getByCity(city)).lengthOf(2);
+    expect(game.specialists.getByCity(city)).lengthOf(0);
   });
 
   it('should take a tile from a city as somebody in the way moves onto it', async (): Promise<void> => {

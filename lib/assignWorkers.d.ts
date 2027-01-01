@@ -20,6 +20,12 @@ export declare const citizenCount: (
   workedTileRegistry?: WorkedTileRegistry,
   specialistRegistry?: SpecialistRegistry
 ) => number;
+/** How many of `city`'s citizens work: all of them, less any a `CitizensIdle` rule says do nothing. */
+export declare const workingCitizens: (
+  city: City,
+  cityGrowth: CityGrowth,
+  ruleRegistry?: RuleRegistry
+) => number;
 /**
  * The kinds of `Specialist` `city` may have: those the ruleset offers (`AvailableSpecialistRegistry`), in its order,
  * less any a `SpecialistAvailable` rule refuses the city. With no such rule, the registry's own entries.
@@ -31,8 +37,9 @@ export declare const availableSpecialists: (
 ) => (typeof Specialist)[];
 /**
  * Turns each of `city`'s specialists of a kind a `SpecialistAvailable` rule now refuses it (a city that has shrunk, say)
- * into the first kind it may have, and returns how many changed. One with no kind left to become stays as it is. With
- * no such rule nothing is asked and nothing changes.
+ * into the first kind it may have and has room for, and each beyond what a `SpecialistLimit` rule leaves room for, and
+ * returns how many changed. One with no kind left to become stays as it is. With no such rule nothing is asked and
+ * nothing changes.
  */
 export declare const replaceRefusedSpecialists: (
   city: City,
@@ -41,8 +48,8 @@ export declare const replaceRefusedSpecialists: (
   ruleRegistry?: RuleRegistry
 ) => number;
 /**
- * Makes a citizen of `city` a `Specialist` of the first kind it may have (an Entertainer, in Civ1). Returns `null` when
- * the ruleset offers it no specialists.
+ * Makes a citizen of `city` a `Specialist` of the first kind it may have and has room for (an Entertainer, in Civ1).
+ * Returns `null` when the ruleset offers it no specialists, or none there's room for.
  */
 export declare const addSpecialist: (
   city: City,
@@ -118,7 +125,8 @@ export declare const assignWorkers: (
   ruleRegistry?: RuleRegistry
 ) => void;
 /**
- * Places one new citizen of `city` on the best tile available, or makes them a specialist if there is no tile left.
+ * Places one new citizen of `city` on the best tile available, or makes them a specialist if there is no tile left. Where
+ * there are `CitizensIdle` rules, only if somebody who would work has nothing to do.
  */
 export declare const assignWorker: (
   city: City,
@@ -160,8 +168,23 @@ export declare const releaseCitizens: (
   availableSpecialistRegistry?: AvailableSpecialistRegistry,
   ruleRegistry?: RuleRegistry
 ) => void;
+/**
+ * Puts as many of `city`'s citizens to work as its `CitizensIdle` rules leave: those now idle give up their jobs, and
+ *  those who no longer are have one. Who works already keeps theirs.
+ */
+export declare const settleCitizens: (
+  city: City,
+  playerWorldRegistry?: PlayerWorldRegistry,
+  cityGrowthRegistry?: CityGrowthRegistry,
+  workedTileRegistry?: WorkedTileRegistry,
+  specialistRegistry?: SpecialistRegistry,
+  availableSpecialistRegistry?: AvailableSpecialistRegistry,
+  ruleRegistry?: RuleRegistry
+) => void;
+/** The tiles `city` can no longer work, for want of anybody to: the worst of them. */
 export declare const reduceWorkers: (
   city: City,
-  cityGrowth: CityGrowth
+  cityGrowth: CityGrowth,
+  ruleRegistry?: RuleRegistry
 ) => Tile[];
 export default assignWorkers;
