@@ -1,7 +1,8 @@
 // Lifted from library-city 0.1.4 (`lib/assignWorkers.ts`), so a game's rules can place a city's citizens without
 //  depending on library-city (civ-clone/web-renderer Civ2 M2a, R3b). Since then, it asks what each square gives the city
-//  (`City#tileYields`, with its `CityTileYield` rules) and which specialists the city may have (`SpecialistAvailable`).
-//  With neither kind of rule registered it does exactly what library-city 0.1.4's does.
+//  (`City#tileYields`, with its `CityTileYield` rules), which specialists the city may have and how many
+//  (`SpecialistAvailable`, `SpecialistLimit`), and who won't work (`CitizensIdle`). With none of those rules registered
+//  it does exactly what library-city 0.1.4's does.
 import {
   AvailableSpecialistRegistry,
   instance as availableSpecialistRegistryInstance,
@@ -56,13 +57,13 @@ export const workingCitizens = (
   city: City,
   cityGrowth: CityGrowth,
   ruleRegistry: RuleRegistry = city.ruleRegistry()
-): number =>
-  ruleRegistry
+): number => {
+  const idle = ruleRegistry
     .process(CitizensIdle, city)
-    .reduce(
-      (working: number, idle: number): number => Math.max(0, working - idle),
-      cityGrowth.size()
-    );
+    .reduce((total: number, more: number): number => total + more, 0);
+
+  return Math.max(0, cityGrowth.size() - Math.max(0, idle));
+};
 
 /** Whether `city` may have `count` specialists of `SpecialistType`, by its `SpecialistLimit` rules. */
 const hasRoomFor = (
@@ -153,8 +154,9 @@ export const availableSpecialists = (
 
 /**
  * Turns each of `city`'s specialists of a kind a `SpecialistAvailable` rule now refuses it (a city that has shrunk, say)
- * into the first kind it may have, and returns how many changed. One with no kind left to become stays as it is. With
- * no such rule nothing is asked and nothing changes.
+ * into the first kind it may have and has room for, and each beyond what a `SpecialistLimit` rule leaves room for, and
+ * returns how many changed. One with no kind left to become stays as it is. With no such rule nothing is asked and
+ * nothing changes.
  */
 export const replaceRefusedSpecialists = (
   city: City,
@@ -193,8 +195,8 @@ export const replaceRefusedSpecialists = (
 };
 
 /**
- * Makes a citizen of `city` a `Specialist` of the first kind it may have (an Entertainer, in Civ1). Returns `null` when
- * the ruleset offers it no specialists.
+ * Makes a citizen of `city` a `Specialist` of the first kind it may have and has room for (an Entertainer, in Civ1).
+ * Returns `null` when the ruleset offers it no specialists, or none there's room for.
  */
 export const addSpecialist = (
   city: City,
@@ -407,6 +409,18 @@ export const reassignWorkers = (
   availableSpecialistRegistry: AvailableSpecialistRegistry = availableSpecialistRegistryInstance,
   ruleRegistry?: RuleRegistry
 ) => {
+  // Those who won't work any more are let go first, so that no tile goes unworked for the sake of a specialist.
+  if ((ruleRegistry ?? city.ruleRegistry()).get(CitizensIdle).length > 0) {
+    releaseCitizens(
+      city,
+      cityGrowthRegistry.getByCity(city),
+      workedTileRegistry,
+      specialistRegistry,
+      availableSpecialistRegistry,
+      ruleRegistry
+    );
+  }
+
   workedTileRegistry
     .getBy('city', city)
     .forEach((workedTile: WorkedTile) =>
@@ -485,7 +499,8 @@ export const assignWorkers: (
 };
 
 /**
- * Places one new citizen of `city` on the best tile available, or makes them a specialist if there is no tile left.
+ * Places one new citizen of `city` on the best tile available, or makes them a specialist if there is no tile left. Where
+ * there are `CitizensIdle` rules, only if somebody who would work has nothing to do.
  */
 export const assignWorker: (
   city: City,
@@ -504,6 +519,16 @@ export const assignWorker: (
   availableSpecialistRegistry: AvailableSpecialistRegistry = availableSpecialistRegistryInstance,
   ruleRegistry?: RuleRegistry
 ): void => {
+  const rules = ruleRegistry ?? city.ruleRegistry();
+
+  if (
+    rules.get(CitizensIdle).length > 0 &&
+    citizenCount(city, workedTileRegistry, specialistRegistry) >
+      workingCitizens(city, cityGrowthRegistry.getByCity(city), rules)
+  ) {
+    return;
+  }
+
   const [newTile] = getHighestValueAvailableCityTiles(
     city,
     playerWorldRegistry,

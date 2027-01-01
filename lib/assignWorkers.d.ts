@@ -37,8 +37,9 @@ export declare const availableSpecialists: (
 ) => (typeof Specialist)[];
 /**
  * Turns each of `city`'s specialists of a kind a `SpecialistAvailable` rule now refuses it (a city that has shrunk, say)
- * into the first kind it may have, and returns how many changed. One with no kind left to become stays as it is. With
- * no such rule nothing is asked and nothing changes.
+ * into the first kind it may have and has room for, and each beyond what a `SpecialistLimit` rule leaves room for, and
+ * returns how many changed. One with no kind left to become stays as it is. With no such rule nothing is asked and
+ * nothing changes.
  */
 export declare const replaceRefusedSpecialists: (
   city: City,
@@ -47,8 +48,8 @@ export declare const replaceRefusedSpecialists: (
   ruleRegistry?: RuleRegistry
 ) => number;
 /**
- * Makes a citizen of `city` a `Specialist` of the first kind it may have (an Entertainer, in Civ1). Returns `null` when
- * the ruleset offers it no specialists.
+ * Makes a citizen of `city` a `Specialist` of the first kind it may have and has room for (an Entertainer, in Civ1).
+ * Returns `null` when the ruleset offers it no specialists, or none there's room for.
  */
 export declare const addSpecialist: (
   city: City,
@@ -124,7 +125,8 @@ export declare const assignWorkers: (
   ruleRegistry?: RuleRegistry
 ) => void;
 /**
- * Places one new citizen of `city` on the best tile available, or makes them a specialist if there is no tile left.
+ * Places one new citizen of `city` on the best tile available, or makes them a specialist if there is no tile left. Where
+ * there are `CitizensIdle` rules, only if somebody who would work has nothing to do.
  */
 export declare const assignWorker: (
   city: City,

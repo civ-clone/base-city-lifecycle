@@ -480,11 +480,45 @@ describe('cityRules', (): void => {
     idle = 3;
     growth.grow();
     expect(placed()).to.eql([0, 0]);
+    // Everybody's willing again with a citizen fewer, and all three have work.
     idle = 0;
     growth.shrink();
     expect(growth.size()).to.equal(2);
+    expect(placed()).to.eql([2, 0]);
+
+    idle = 1;
     growth.grow();
-    expect(placed()[0]).to.equal(1);
+    idle = 0;
+    growth.grow();
+    expect(placed()).to.eql([4, 0]);
+  });
+
+  it('should let those go who won’t work for a city’s captor, specialists first', async (): Promise<void> => {
+    const { found, game, rival } = await setUp({
+        shrinksWhenCaptured: () => false,
+      }),
+      city = found(),
+      growth = game.cityGrowth.getByCity(city);
+
+    growth.grow();
+    growth.grow();
+    growth.grow();
+    game.workedTiles
+      .getByCity(city)
+      .filter((workedTile) => workedTile.tile() !== city.tile())
+      .slice(1)
+      .forEach((workedTile) => {
+        game.workedTiles.unregister(workedTile);
+        game.specialists.register(new Idler(city));
+      });
+    game.rules.register(
+      new CitizensIdle(
+        new Effect((asked) => (asked.player() === rival ? 3 : 0))
+      ) as any
+    );
+    city.capture(rival);
+    expect(game.workedTiles.getByCity(city)).lengthOf(2);
+    expect(game.specialists.getByCity(city)).lengthOf(0);
   });
 
   it('should take a tile from a city as somebody in the way moves onto it', async (): Promise<void> => {

@@ -77,6 +77,11 @@ const found = (size: number, ...worth: number[]) => {
       rules.register(new CitizensIdle(new Effect(count))),
     assign: () => jobs.assignWorkers(city, ...registries),
     click: (tile: any) => jobs.changeWorkedTile(city, tile, ...registries),
+    assignBy: (given: RuleRegistry) =>
+      jobs.assignWorkers(city, ...registries, given),
+    assignOne: () => jobs.assignWorker(city, ...registries),
+    settleBy: (given: RuleRegistry) =>
+      jobs.settleCitizens(city, ...registries, given),
     settle: () => jobs.settleCitizens(city, ...registries),
     add: () => jobs.addSpecialist(city, specialists, available),
     change: (specialist: Specialist) =>
@@ -88,6 +93,7 @@ const found = (size: number, ...worth: number[]) => {
         .filter((name) => name !== 'centre'),
     kinds: () =>
       specialists.getByCity(city).map((each) => each.constructor.name),
+    register: (...added: Specialist[]) => specialists.register(...added),
     specialists: () => specialists.getByCity(city),
   };
 };
@@ -153,6 +159,54 @@ describe('CitizensIdle', (): void => {
     expect(working()).to.eql(['worth 5']);
     // As with any city whose citizens all work already, it sends them where they're best again.
     expect(click(tiles[1])).to.equal('reassigned');
+    expect(working()).to.eql(['worth 5']);
+  });
+});
+
+describe('CitizensIdle, asked', (): void => {
+  it('should add up every answer before it is held to the city’s size', (): void => {
+    const { city, idle } = found(4),
+      growth = { size: () => 4 } as any;
+
+    idle(() => 9);
+    expect(jobs.workingCitizens(city, growth)).to.equal(0);
+    idle(() => -7);
+    expect(jobs.workingCitizens(city, growth)).to.equal(2);
+    idle(() => -7);
+    expect(jobs.workingCitizens(city, growth)).to.equal(4);
+  });
+
+  it('should be asked of the rules it’s given, not the city’s own', (): void => {
+    const { assignBy, city, kinds, rules, settleBy, working } = found(3, 5, 4),
+      given = new RuleRegistry();
+
+    rules.register(new CitizensIdle(new Effect(() => 3)));
+    given.register(
+      new CitizensIdle(new Effect(() => 1)),
+      new SpecialistLimit(
+        new Criterion((_: City, Asked: typeof Specialist) => Asked === Citizen),
+        new Effect(() => 0)
+      )
+    );
+    assignBy(given);
+    expect(working()).to.eql(['worth 5', 'worth 4']);
+    settleBy(given);
+    expect(working()).to.eql(['worth 5', 'worth 4']);
+    expect(jobs.reduceWorkers(city, { size: () => 3 } as any, given)).to.eql(
+      []
+    );
+
+    given.unregister(given.get(CitizensIdle)[0]);
+    settleBy(given);
+    expect(kinds()).to.eql(['Scientist']);
+  });
+
+  it('should have one more placed only if somebody who’d work has nothing to do', (): void => {
+    const { assignOne, idle, working } = found(2, 5, 4);
+
+    idle(() => 1);
+    assignOne();
+    assignOne();
     expect(working()).to.eql(['worth 5']);
   });
 });
@@ -229,5 +283,22 @@ describe('SpecialistLimit', (): void => {
     room = 0;
     expect(click(tiles[0])).to.equal('added');
     expect(kinds()).to.eql(['Citizen']);
+  });
+
+  it('should count just the kind, and leave one as they are with every kind full', (): void => {
+    class Scholar extends Scientist {}
+
+    const { city, limit, kinds, register, settle } = found(2);
+
+    limit(Scientist, 1);
+    register(new Scholar(city), new Scientist(city));
+    settle();
+    expect(kinds()).to.have.members(['Scholar', 'Scientist']);
+
+    limit(Citizen, 0);
+    limit(Scientist, 0);
+    limit(Priest, 0);
+    settle();
+    expect(kinds()).to.have.members(['Scholar', 'Scientist']);
   });
 });

@@ -8,7 +8,8 @@ const Rule_1 = require("@civ-clone/core-rule/Rule");
  *  may have any at all is for `SpecialistAvailable`, though a limit of 0 comes to the same.
  *
  * `lib/assignWorkers` asks it whenever it makes a citizen a specialist or changes a specialist's kind. One of more than
- *  there's now room for becomes one of another kind, as one of a kind that's no longer available does.
+ *  there's now room for becomes one of another kind, as one of a kind that's no longer available does, or stays
+ *  as they are if every kind is full.
  */
 class SpecialistLimit extends Rule_1.default {
 }
