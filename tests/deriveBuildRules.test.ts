@@ -50,9 +50,10 @@ const setUp = ({
     has,
     allowed: (
       entry: Requirement,
-      BuildItem: unknown = entry.subject
+      BuildItem: unknown = entry.subject,
+      barbariansToo?: boolean
     ): boolean[] =>
-      deriveBuildRules(has)(entry)
+      deriveBuildRules(has, { barbariansToo })(entry)
         .filter((rule: any) => rule.validate(city, BuildItem))
         .map((rule: any) => rule.process(city, BuildItem).validate()),
   };
@@ -112,5 +113,19 @@ describe('deriveBuildRules', (): void => {
     expect(
       deriveBuildRules(() => true)(needs([Masonry], { relation: 'grants' }))
     ).to.eql([]);
+  });
+
+  it('should ask as much of barbarians who learn', (): void => {
+    const entry = needs([Masonry]),
+      { allowed } = setUp({ civilization: Barbarian });
+
+    expect(allowed(entry, Theatre, true)).to.eql([false]);
+    expect(
+      setUp({ advances: [Masonry], civilization: Barbarian }).allowed(
+        entry,
+        Theatre,
+        true
+      )
+    ).to.eql([true]);
   });
 });

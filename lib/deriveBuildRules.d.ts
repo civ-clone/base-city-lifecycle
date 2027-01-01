@@ -19,10 +19,18 @@ export type Supplied = (city: City, Resource: typeof TerrainFeature) => boolean;
  *  resource it is `supplied` with, or, for an entry whose range is the tile, one lying within the tiles it can work.
  */
 export declare const cityHas: (game: HasGame, supplied: Supplied) => Has;
+export interface BuildRulesOptions {
+  /** Whether barbarians' cities are asked for what everybody else's are. They aren't, unless it's said. */
+  barbariansToo?: boolean;
+}
 /**
  * What makes the rule each entry is played by, for units, buildings and Wonders alike: a city may build the entry's
  *  subject only while it has what the entry `requires`, and only until it has what the entry is `obsoletedBy`. Any other
- *  relation only describes, so makes none. A barbarian city has no advances to be asked for.
+ *  relation only describes, so makes none. A barbarian city has no advances to be asked for, unless it's in a game where
+ *  barbarians learn as anybody does (`barbariansToo`).
  */
-export declare const deriveBuildRules: (has: Has) => Deriver;
+export declare const deriveBuildRules: (
+  has: Has,
+  { barbariansToo }?: BuildRulesOptions
+) => Deriver;
 export default deriveBuildRules;
