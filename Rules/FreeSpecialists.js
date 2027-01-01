@@ -8,7 +8,7 @@ const Rule_1 = require("@civ-clone/core-rule/Rule");
  *  whose criteria are met answers is added up, and is taken as none below 0. With no rule, every specialist is a citizen.
  *
  * `lib/assignWorkers` asks it whenever it places or releases a city's citizens: that many of its specialists leave
- *  nobody the fewer to work the land. When what the answer goes by changes, the ruleset calls `settleCitizens`.
+ *  nobody the fewer to work the land. It asks as each is placed, so an answer that takes some working out is better kept. When what the answer goes by changes, the ruleset calls `settleCitizens`.
  */
 class FreeSpecialists extends Rule_1.default {
 }

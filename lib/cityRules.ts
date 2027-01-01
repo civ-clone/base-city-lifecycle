@@ -268,10 +268,6 @@ export const cityRules = (
         availableSpecialists,
         rules
       ),
-    // A change in size can change how many are idle by more than the one citizen, so where any can be, or some
-    //  specialists are nobody of the city's own, everybody's seen to.
-    settleOr = (cityGrowth: CityGrowth, place: () => void): void =>
-      changesWithSize() ? settle(cityGrowth) : place(),
     release = (cityGrowth: CityGrowth): void => {
       releaseCitizens(
         cityGrowth.city(),
@@ -682,43 +678,51 @@ export const cityRules = (
       new Grow(
         id('city/grow/assign-worker'),
         new Criterion(
-          (cityGrowth: CityGrowth): boolean => cityGrowth.size() <= mostWorkers
+          (cityGrowth: CityGrowth): boolean =>
+            cityGrowth.size() <= mostWorkers && !changesWithSize()
         ),
         new Criterion(
           (cityGrowth: CityGrowth): boolean =>
             citizens(cityGrowth.city()) < working(cityGrowth) + 1
         ),
         new Effect((cityGrowth: CityGrowth): void => {
-          settleOr(cityGrowth, () =>
-            assignWorker(
-              cityGrowth.city(),
-              playerWorlds,
-              growths,
-              workedTiles,
-              specialists,
-              availableSpecialists,
-              rules
-            )
+          assignWorker(
+            cityGrowth.city(),
+            playerWorlds,
+            growths,
+            workedTiles,
+            specialists,
+            availableSpecialists,
+            rules
           );
         })
+      ),
+      // A change in size can change how many are idle by more than the one citizen, and how many specialists are nobody
+      //  of the city's own, so where any can be, everybody's seen to.
+      new Grow(
+        id('city/grow/settle-citizens'),
+        new Criterion(
+          (cityGrowth: CityGrowth): boolean =>
+            cityGrowth.size() > 0 && changesWithSize()
+        ),
+        new Effect(settle)
       ),
       new Grow(
         id('city/grow/born-entertainer'),
         new Criterion(
-          (cityGrowth: CityGrowth): boolean => cityGrowth.size() > mostWorkers
+          (cityGrowth: CityGrowth): boolean =>
+            cityGrowth.size() > mostWorkers && !changesWithSize()
         ),
         new Criterion(
           (cityGrowth: CityGrowth): boolean =>
             citizens(cityGrowth.city()) < working(cityGrowth) + 1
         ),
         new Effect((cityGrowth: CityGrowth): void => {
-          settleOr(cityGrowth, () =>
-            addSpecialist(
-              cityGrowth.city(),
-              specialists,
-              availableSpecialists,
-              rules
-            )
+          addSpecialist(
+            cityGrowth.city(),
+            specialists,
+            availableSpecialists,
+            rules
           );
         })
       ),

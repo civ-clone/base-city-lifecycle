@@ -436,8 +436,14 @@ export const reassignWorkers = (
   availableSpecialistRegistry: AvailableSpecialistRegistry = availableSpecialistRegistryInstance,
   ruleRegistry?: RuleRegistry
 ) => {
-  // Those who won't work any more are let go first, so that no tile goes unworked for the sake of a specialist.
-  if ((ruleRegistry ?? city.ruleRegistry()).get(CitizensIdle).length > 0) {
+  // Those who won't work any more are let go first, and those who were free and no longer are, so that no tile goes
+  //  unworked for the sake of a specialist.
+  if (
+    [CitizensIdle, FreeSpecialists].some(
+      (RuleType) =>
+        (ruleRegistry ?? city.ruleRegistry()).get(RuleType as never).length > 0
+    )
+  ) {
     releaseCitizens(
       city,
       cityGrowthRegistry.getByCity(city),
@@ -496,7 +502,7 @@ export const assignWorkers: (
   ruleRegistry?: RuleRegistry
 ): void => {
   const cityGrowth = cityGrowthRegistry.getByCity(city),
-    most = workingCitizens(city, cityGrowth, ruleRegistry) + 1;
+    most = (): number => workingCitizens(city, cityGrowth, ruleRegistry) + 1;
 
   getHighestValueAvailableCityTiles(
     city,
@@ -509,7 +515,7 @@ export const assignWorkers: (
         workedTileRegistry,
         specialistRegistry,
         ruleRegistry
-      ) >= most
+      ) >= most()
     ) {
       return true;
     }
@@ -522,7 +528,7 @@ export const assignWorkers: (
   // The land first, and then whoever's left, with those the city has besides.
   while (
     citizenCount(city, workedTileRegistry, specialistRegistry) <
-      most + freeSpecialists(city, ruleRegistry) &&
+      most() + freeSpecialists(city, ruleRegistry) &&
     addSpecialist(
       city,
       specialistRegistry,
