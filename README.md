@@ -36,7 +36,7 @@ A city's turn and what goes with it, as a library for a ruleset's city rules:
   `emitBuildingComplete(cityBuild, built, engine)`, for clients.
 - `lib/assignWorkers`: placing a city's citizens on its best tiles or as specialists (`assignWorkers`, `assignWorker`,
   `reassignWorkers`, `releaseCitizens`, `changeWorkedTile`, `addSpecialist`, `changeSpecialist`, `citizenCount` and
-  the rest), lifted from library-city 0.1.4. With no `CityTileYield` or `SpecialistAvailable` rule registered they do
+  the rest), lifted from library-city 0.1.4. With none of the rules below registered they do
   exactly what library-city 0.1.4's do:
   - squares are weighed by what they give the city, `City#tileYields` (core-city's `CityTileYield` rules), not only by
     the tile's own yields: `sortTiles`, `cityTileScore(city, tile, weights)` and `workedTileYields(city)`;
@@ -47,6 +47,11 @@ A city's turn and what goes with it, as a library for a ruleset's city rules:
     (`replaceRefusedSpecialists`). `assignWorkers`, `assignWorker`, `reassignWorkers`, `releaseCitizens`,
     `changeWorkedTile`, `addSpecialist` and `changeSpecialist` take a `RuleRegistry` as their last argument; without
     one they ask the city's own (`City#ruleRegistry()`, the game's rules), as `City#tileYields` does.
+  - as many are placed as work: `workingCitizens(city, cityGrowth, ruleRegistry)`, the city's size less what its
+    `CitizensIdle` rules (`Rules/CitizensIdle`) say do nothing. `settleCitizens(city, …)` takes their jobs from those now
+    idle, and finds some for those who no longer are, when what the rules go by changes;
+  - a `SpecialistLimit` rule (`Rules/SpecialistLimit`) says how many of a kind a city may have at once. There's never
+    another made than there's room for, and one too many becomes one of another kind, as one refused does.
 - `lib/created`: `registerCityBuild`, `registerCityGrowth` and `workCityTile(city, ...)`, which takes the new city's
   centre from any city that worked it (running that city's `TileReassigned` rules) and puts its citizens to work.
 - `lib/captured`: `clearCapturedBuild(cityBuild)` (the new owner chooses) and `keepCapturedBuild(cityBuild)` (the item
@@ -57,5 +62,6 @@ A city's turn and what goes with it, as a library for a ruleset's city rules:
 The yield types a ruleset pays unit support with are passed in (`FoodSupportType`, `ProductionSupportType`: a yield
 that knows its `unit()`).
 
-A library: it registers no rules (`Rules/SpecialistAvailable` is a rule type for a ruleset to register). The ruleset
+A library: it registers no rules (`Rules/SpecialistAvailable`, `Rules/SpecialistLimit` and `Rules/CitizensIdle` are rule types for a
+ruleset to register). The ruleset
 registers what it wants of `cityRules`, or makes its own, as `civ1-city` does.

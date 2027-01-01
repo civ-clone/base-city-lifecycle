@@ -20,6 +20,12 @@ export declare const citizenCount: (
   workedTileRegistry?: WorkedTileRegistry,
   specialistRegistry?: SpecialistRegistry
 ) => number;
+/** How many of `city`'s citizens work: all of them, less any a `CitizensIdle` rule says do nothing. */
+export declare const workingCitizens: (
+  city: City,
+  cityGrowth: CityGrowth,
+  ruleRegistry?: RuleRegistry
+) => number;
 /**
  * The kinds of `Specialist` `city` may have: those the ruleset offers (`AvailableSpecialistRegistry`), in its order,
  * less any a `SpecialistAvailable` rule refuses the city. With no such rule, the registry's own entries.
@@ -160,8 +166,23 @@ export declare const releaseCitizens: (
   availableSpecialistRegistry?: AvailableSpecialistRegistry,
   ruleRegistry?: RuleRegistry
 ) => void;
+/**
+ * Puts as many of `city`'s citizens to work as its `CitizensIdle` rules leave: those now idle give up their jobs, and
+ *  those who no longer are have one. Who works already keeps theirs.
+ */
+export declare const settleCitizens: (
+  city: City,
+  playerWorldRegistry?: PlayerWorldRegistry,
+  cityGrowthRegistry?: CityGrowthRegistry,
+  workedTileRegistry?: WorkedTileRegistry,
+  specialistRegistry?: SpecialistRegistry,
+  availableSpecialistRegistry?: AvailableSpecialistRegistry,
+  ruleRegistry?: RuleRegistry
+) => void;
+/** The tiles `city` can no longer work, for want of anybody to: the worst of them. */
 export declare const reduceWorkers: (
   city: City,
-  cityGrowth: CityGrowth
+  cityGrowth: CityGrowth,
+  ruleRegistry?: RuleRegistry
 ) => Tile[];
 export default assignWorkers;

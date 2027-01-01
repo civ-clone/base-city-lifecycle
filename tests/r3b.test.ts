@@ -62,6 +62,7 @@ describe('assignWorkers', (): void => {
     'changeWorkedTile',
     'default',
     'reassignWorkers',
+    'reduceWorkers',
     'releaseCitizens',
     'sortTiles',
   ];

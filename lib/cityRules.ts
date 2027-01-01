@@ -19,6 +19,7 @@ import {
   citizenCount,
   reassignWorkers,
   releaseCitizens,
+  workingCitizens,
 } from './assignWorkers';
 import { buildWithProduction, storeFood } from './processYield';
 import {
@@ -232,6 +233,8 @@ export const cityRules = (
         .forEach((improvement): void => {
           rules.process(Removed, city.tile(), improvement);
         }),
+    working = (cityGrowth: CityGrowth): number =>
+      workingCitizens(cityGrowth.city(), cityGrowth, rules),
     citizens = (city: City): number =>
       citizenCount(city, workedTiles, specialists),
     fedUnit = (cityGrowth: CityGrowth): Unit | null =>
@@ -660,7 +663,7 @@ export const cityRules = (
         ),
         new Criterion(
           (cityGrowth: CityGrowth): boolean =>
-            citizens(cityGrowth.city()) < cityGrowth.size() + 1
+            citizens(cityGrowth.city()) < working(cityGrowth) + 1
         ),
         new Effect((cityGrowth: CityGrowth): void => {
           assignWorker(
@@ -680,7 +683,7 @@ export const cityRules = (
         ),
         new Criterion(
           (cityGrowth: CityGrowth): boolean =>
-            citizens(cityGrowth.city()) < cityGrowth.size() + 1
+            citizens(cityGrowth.city()) < working(cityGrowth) + 1
         ),
         new Effect((cityGrowth: CityGrowth): void => {
           addSpecialist(cityGrowth.city(), specialists, availableSpecialists);
@@ -690,7 +693,7 @@ export const cityRules = (
         id('city/grow/reduce-workers'),
         new Criterion(
           (cityGrowth: CityGrowth): boolean =>
-            citizens(cityGrowth.city()) > cityGrowth.size() + 1
+            citizens(cityGrowth.city()) > working(cityGrowth) + 1
         ),
         new Effect(release)
       ),
@@ -718,7 +721,7 @@ export const cityRules = (
         ),
         new Criterion(
           (cityGrowth: CityGrowth): boolean =>
-            citizens(cityGrowth.city()) > cityGrowth.size() + 1
+            citizens(cityGrowth.city()) > working(cityGrowth) + 1
         ),
         new Effect(release)
       ),

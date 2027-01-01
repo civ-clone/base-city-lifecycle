@@ -29,7 +29,9 @@ import {
 import City from '@civ-clone/core-city/City';
 import CityTileYield from '@civ-clone/core-city/Rules/CityTileYield';
 import { IYieldMap } from '@civ-clone/core-world/Tile';
+import CitizensIdle from '../Rules/CitizensIdle';
 import SpecialistAvailable from '../Rules/SpecialistAvailable';
+import SpecialistLimit from '../Rules/SpecialistLimit';
 import Tile from '@civ-clone/core-world/Tile';
 import Yield from '@civ-clone/core-yield/Yield';
 import { reduceYield } from '@civ-clone/core-yield/lib/reduceYields';
@@ -48,6 +50,84 @@ export const citizenCount = (
 ): number =>
   workedTileRegistry.getByCity(city).length +
   specialistRegistry.getByCity(city).length;
+
+/** How many of `city`'s citizens work: all of them, less any a `CitizensIdle` rule says do nothing. */
+export const workingCitizens = (
+  city: City,
+  cityGrowth: CityGrowth,
+  ruleRegistry: RuleRegistry = city.ruleRegistry()
+): number =>
+  ruleRegistry
+    .process(CitizensIdle, city)
+    .reduce(
+      (working: number, idle: number): number => Math.max(0, working - idle),
+      cityGrowth.size()
+    );
+
+/** Whether `city` may have `count` specialists of `SpecialistType`, by its `SpecialistLimit` rules. */
+const hasRoomFor = (
+  city: City,
+  SpecialistType: typeof Specialist,
+  count: number,
+  ruleRegistry: RuleRegistry
+): boolean =>
+  ruleRegistry
+    .process(SpecialistLimit, city, SpecialistType)
+    .every((limit: number): boolean => count <= limit);
+
+/** How many of `specialists` are of just the kind `SpecialistType`. */
+const countOf = (
+  specialists: Specialist[],
+  SpecialistType: typeof Specialist
+): number =>
+  specialists.filter((specialist) => specialist.constructor === SpecialistType)
+    .length;
+
+/** The first of `types` that `city` has room for another of. */
+const firstWithRoom = (
+  city: City,
+  types: (typeof Specialist)[],
+  specialistRegistry: SpecialistRegistry,
+  ruleRegistry: RuleRegistry
+): typeof Specialist | undefined => {
+  const specialists = specialistRegistry.getByCity(city);
+
+  return types.find((SpecialistType) =>
+    hasRoomFor(
+      city,
+      SpecialistType,
+      countOf(specialists, SpecialistType) + 1,
+      ruleRegistry
+    )
+  );
+};
+
+const hasSpecialistRules = (ruleRegistry: RuleRegistry): boolean =>
+  ruleRegistry.get(SpecialistAvailable).length > 0 ||
+  ruleRegistry.get(SpecialistLimit).length > 0;
+
+/** Those of `city`'s specialists there's no longer room for, or that are of a kind that it may no longer have. */
+const refusedSpecialists = (
+  city: City,
+  types: (typeof Specialist)[],
+  specialistRegistry: SpecialistRegistry,
+  ruleRegistry: RuleRegistry
+): Specialist[] => {
+  const kept: Specialist[] = [];
+
+  return specialistRegistry.getByCity(city).filter((specialist): boolean => {
+    const Type = specialist.constructor as typeof Specialist,
+      refused =
+        !types.some((SpecialistType) => specialist instanceof SpecialistType) ||
+        !hasRoomFor(city, Type, countOf(kept, Type) + 1, ruleRegistry);
+
+    if (!refused) {
+      kept.push(specialist);
+    }
+
+    return refused;
+  });
+};
 
 /**
  * The kinds of `Specialist` `city` may have: those the ruleset offers (`AvailableSpecialistRegistry`), in its order,
@@ -82,7 +162,7 @@ export const replaceRefusedSpecialists = (
   availableSpecialistRegistry: AvailableSpecialistRegistry = availableSpecialistRegistryInstance,
   ruleRegistry: RuleRegistry = city.ruleRegistry()
 ): number => {
-  if (ruleRegistry.get(SpecialistAvailable).length === 0) {
+  if (!hasSpecialistRules(ruleRegistry)) {
     return 0;
   }
 
@@ -91,25 +171,25 @@ export const replaceRefusedSpecialists = (
       availableSpecialistRegistry,
       ruleRegistry
     ),
-    [DefaultType] = types;
+    refused = refusedSpecialists(city, types, specialistRegistry, ruleRegistry);
 
-  if (!DefaultType) {
-    return 0;
-  }
-
-  const refused = specialistRegistry
-    .getByCity(city)
-    .filter(
-      (specialist) =>
-        !types.some((SpecialistType) => specialist instanceof SpecialistType)
+  return refused.filter((specialist: Specialist): boolean => {
+    const NextType = firstWithRoom(
+      city,
+      types,
+      specialistRegistry,
+      ruleRegistry
     );
 
-  refused.forEach((specialist: Specialist): void => {
-    specialistRegistry.unregister(specialist);
-    specialistRegistry.register(new DefaultType(city));
-  });
+    if (NextType === undefined) {
+      return false;
+    }
 
-  return refused.length;
+    specialistRegistry.unregister(specialist);
+    specialistRegistry.register(new NextType(city));
+
+    return true;
+  }).length;
 };
 
 /**
@@ -120,11 +200,12 @@ export const addSpecialist = (
   city: City,
   specialistRegistry: SpecialistRegistry = specialistRegistryInstance,
   availableSpecialistRegistry: AvailableSpecialistRegistry = availableSpecialistRegistryInstance,
-  ruleRegistry?: RuleRegistry
+  ruleRegistry: RuleRegistry = city.ruleRegistry()
 ): Specialist | null => {
-  const [SpecialistType] = availableSpecialists(
+  const SpecialistType = firstWithRoom(
     city,
-    availableSpecialistRegistry,
+    availableSpecialists(city, availableSpecialistRegistry, ruleRegistry),
+    specialistRegistry,
     ruleRegistry
   );
 
@@ -147,13 +228,24 @@ export const changeSpecialist = (
   specialist: Specialist,
   specialistRegistry: SpecialistRegistry = specialistRegistryInstance,
   availableSpecialistRegistry: AvailableSpecialistRegistry = availableSpecialistRegistryInstance,
-  ruleRegistry?: RuleRegistry
+  ruleRegistry: RuleRegistry = specialist.city().ruleRegistry()
 ): Specialist => {
   const city = specialist.city(),
+    specialists = specialistRegistry.getByCity(city),
     types = availableSpecialists(
       city,
       availableSpecialistRegistry,
       ruleRegistry
+    ).filter(
+      (SpecialistType) =>
+        // Its own stays, for the next to be counted from.
+        SpecialistType === specialist.constructor ||
+        hasRoomFor(
+          city,
+          SpecialistType,
+          countOf(specialists, SpecialistType) + 1,
+          ruleRegistry
+        )
     ),
     NextType =
       types[
@@ -191,15 +283,9 @@ const removeSpecialist = (
       ruleRegistry
     ),
     [DefaultType] = types,
-    refused =
-      ruleRegistry.get(SpecialistAvailable).length === 0
-        ? undefined
-        : specialists.find(
-            (specialist) =>
-              !types.some(
-                (SpecialistType) => specialist instanceof SpecialistType
-              )
-          ),
+    [refused] = hasSpecialistRules(ruleRegistry)
+      ? refusedSpecialists(city, types, specialistRegistry, ruleRegistry)
+      : [],
     specialist =
       refused ??
       specialists.find(
@@ -371,7 +457,7 @@ export const assignWorkers: (
   const cityGrowth = cityGrowthRegistry.getByCity(city),
     placed = () =>
       citizenCount(city, workedTileRegistry, specialistRegistry) >=
-      cityGrowth.size() + 1;
+      workingCitizens(city, cityGrowth, ruleRegistry) + 1;
 
   getHighestValueAvailableCityTiles(
     city,
@@ -483,7 +569,11 @@ export const changeWorkedTile: (
     return 'removed';
   }
 
-  const size = cityGrowthRegistry.getByCity(city).size();
+  const size = workingCitizens(
+    city,
+    cityGrowthRegistry.getByCity(city),
+    ruleRegistry
+  );
 
   if (workedTileRegistry.getByCity(city).length >= size + 1) {
     reassignWorkers(
@@ -538,12 +628,12 @@ export const releaseCitizens = (
   while (
     specialists.length > 0 &&
     citizenCount(city, workedTileRegistry, specialistRegistry) >
-      cityGrowth.size() + 1
+      workingCitizens(city, cityGrowth, ruleRegistry) + 1
   ) {
     specialistRegistry.unregister(specialists.pop()!);
   }
 
-  reduceWorkers(city, cityGrowth).forEach((tile: Tile): void =>
+  reduceWorkers(city, cityGrowth, ruleRegistry).forEach((tile: Tile): void =>
     workedTileRegistry.unregisterByTile(tile)
   );
 
@@ -555,13 +645,50 @@ export const releaseCitizens = (
   );
 };
 
-export const reduceWorkers = (city: City, cityGrowth: CityGrowth): Tile[] =>
+/**
+ * Puts as many of `city`'s citizens to work as its `CitizensIdle` rules leave: those now idle give up their jobs, and
+ *  those who no longer are have one. Who works already keeps theirs.
+ */
+export const settleCitizens = (
+  city: City,
+  playerWorldRegistry: PlayerWorldRegistry = playerWorldRegistryInstance,
+  cityGrowthRegistry: CityGrowthRegistry = cityGrowthRegistryInstance,
+  workedTileRegistry: WorkedTileRegistry = workedTileRegistryInstance,
+  specialistRegistry: SpecialistRegistry = specialistRegistryInstance,
+  availableSpecialistRegistry: AvailableSpecialistRegistry = availableSpecialistRegistryInstance,
+  ruleRegistry?: RuleRegistry
+): void => {
+  releaseCitizens(
+    city,
+    cityGrowthRegistry.getByCity(city),
+    workedTileRegistry,
+    specialistRegistry,
+    availableSpecialistRegistry,
+    ruleRegistry
+  );
+  assignWorkers(
+    city,
+    playerWorldRegistry,
+    cityGrowthRegistry,
+    workedTileRegistry,
+    specialistRegistry,
+    availableSpecialistRegistry,
+    ruleRegistry
+  );
+};
+
+/** The tiles `city` can no longer work, for want of anybody to: the worst of them. */
+export const reduceWorkers = (
+  city: City,
+  cityGrowth: CityGrowth,
+  ruleRegistry?: RuleRegistry
+): Tile[] =>
   sortTiles(
     city
       .tilesWorked()
       .entries()
       .filter((tile: Tile) => tile !== city.tile()),
     city
-  ).slice(cityGrowth.size());
+  ).slice(workingCitizens(city, cityGrowth, ruleRegistry));
 
 export default assignWorkers;
