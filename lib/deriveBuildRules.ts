@@ -72,13 +72,19 @@ export const cityHas =
     return false;
   };
 
+export interface BuildRulesOptions {
+  /** Whether barbarians' cities are asked for what everybody else's are. They aren't, unless it's said. */
+  barbariansToo?: boolean;
+}
+
 /**
  * What makes the rule each entry is played by, for units, buildings and Wonders alike: a city may build the entry's
  *  subject only while it has what the entry `requires`, and only until it has what the entry is `obsoletedBy`. Any other
- *  relation only describes, so makes none. A barbarian city has no advances to be asked for.
+ *  relation only describes, so makes none. A barbarian city has no advances to be asked for, unless it's in a game where
+ *  barbarians learn as anybody does (`barbariansToo`).
  */
 export const deriveBuildRules =
-  (has: Has): Deriver =>
+  (has: Has, { barbariansToo = false }: BuildRulesOptions = {}): Deriver =>
   (entry: Requirement): Build[] => {
     if (entry.relation !== 'requires' && entry.relation !== 'obsoletedBy') {
       return [];
@@ -90,7 +96,9 @@ export const deriveBuildRules =
       new Build(
         entry.id,
         entry.subject,
-        new Criterion((city: City): boolean => !isBarbarian(city.player())),
+        new Criterion(
+          (city: City): boolean => barbariansToo || !isBarbarian(city.player())
+        ),
         new Criterion(
           (city: City, BuildItem: IConstructor): boolean =>
             BuildItem === entry.subject

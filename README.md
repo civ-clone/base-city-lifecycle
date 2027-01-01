@@ -8,7 +8,8 @@ A city's turn and what goes with it, as a library for a ruleset's city rules:
   `lib` is what these rules are made of, for a ruleset that wants its own.
 - `lib/deriveBuildRules`: `deriveBuildRules(has)` makes a `Build` rule of each `Requirement` (core-requirement) that says
   what a unit, building or Wonder `requires` or is `obsoletedBy`. `cityHas(game, supplied)` is its `has`: an advance, a
-  building or a resource, for which `supplied(city, Resource)` is the game's own answer.
+  building or a resource, for which `supplied(city, Resource)` is the game's own answer. Barbarians' cities are
+  asked for nothing, but in a game where they learn as anybody does (`barbariansToo`).
 - `lib/processYield`: `storeFood(food, city, cityGrowthRegistry)` puts a city's food for the turn into its store and
   checks it. `buildWithProduction(production, city, cityYields, ProductionSupportType, cityBuildRegistry, ruleRegistry)`
   puts its production into its build and checks it: while production net of unit support is below 0, the units it
