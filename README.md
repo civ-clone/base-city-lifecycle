@@ -6,6 +6,9 @@ A city's turn and what goes with it, as a library for a ruleset's city rules:
   (`created`, `captured`, `grow`…), each with the id `<prefix>:city/…`. What differs between games is in `options`.
   `produceWithSupport(ProductionSupportType, game)` is its `produce` for cities that pay for their units. The rest of
   `lib` is what these rules are made of, for a ruleset that wants its own.
+- `lib/deriveBuildRules`: `deriveBuildRules(has)` makes a `Build` rule of each `Requirement` (core-requirement) that says
+  what a unit, building or Wonder `requires` or is `obsoletedBy`. `cityHas(game, supplied)` is its `has`: an advance, a
+  building or a resource, for which `supplied(city, Resource)` is the game's own answer.
 - `lib/processYield`: `storeFood(food, city, cityGrowthRegistry)` puts a city's food for the turn into its store and
   checks it. `buildWithProduction(production, city, cityYields, ProductionSupportType, cityBuildRegistry, ruleRegistry)`
   puts its production into its build and checks it: while production net of unit support is below 0, the units it
