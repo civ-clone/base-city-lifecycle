@@ -14,7 +14,12 @@ interface Land {
 }
 
 // A city whose citizens work the `working` of `land`, on a map its player knows all of but the `unseen`.
-const found = (land: Land[], working: string[], unseen: string[] = []) => {
+const found = (
+  land: Land[],
+  working: string[],
+  unseen: string[] = [],
+  taken: string[] = []
+) => {
   const worked = new WorkedTileRegistry(new RuleRegistry()),
     player = {},
     centre = { name: 'centre', food: 2, worth: 99 },
@@ -26,7 +31,10 @@ const found = (land: Land[], working: string[], unseen: string[] = []) => {
       tileYields: () => [],
       tiles: () => ({ entries: () => [...all] }),
     } as unknown as City,
-    workedTiles = Object.assign(worked, { tileCanBeWorkedBy: () => true });
+    workedTiles = Object.assign(worked, {
+      tileCanBeWorkedBy: (tile: Tile) =>
+        !taken.includes((tile as Tile & Land).name),
+    });
 
   worked.register(
     ...all
@@ -96,5 +104,9 @@ describe('placeWorkers', (): void => {
 
   it('should send nobody to a tile its player doesn’t know', (): void => {
     expect(found([farm, mine], ['farm'], ['mine'])(3, 0)).to.eql(['farm']);
+  });
+
+  it('should send nobody to a tile somebody else has', (): void => {
+    expect(found([farm, mine], ['farm'], [], ['mine'])(3, 0)).to.eql(['farm']);
   });
 });

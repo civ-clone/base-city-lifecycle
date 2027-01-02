@@ -54,13 +54,15 @@ export const placeWorkers = (
       )
       .map(placeOf)
       .sort((a, b) => b.worth - a.worth || b.food - a.food),
+    foods = new Map(places.map(({ food, tile }) => [tile, food])),
+    foodOf = (tile: Tile): number => foods.get(tile) ?? placeOf(tile).food,
     working = places.slice(0, now.length),
     idle = places.slice(now.length);
   // What the food is short by, if they all worked the best of the rest.
   let short =
     foodWanted -
     foodLeft +
-    now.reduce((total, worked) => total + placeOf(worked.tile()).food, 0) -
+    now.reduce((total, worked) => total + foodOf(worked.tile()), 0) -
     working.reduce((total, { food }) => total + food, 0);
 
   // One at a time, whichever change costs the least for the food it brings.
