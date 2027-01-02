@@ -35,6 +35,9 @@ A city's turn and what goes with it, as a library for a ruleset's city rules:
 - `lib/events`: `emitTileWorked(city, tile, engine)`, `emitTileReleased(city, tile, engine)`,
   `emitBuildingHeld(cityBuild, item, held, engine)`, `emitBuildingCancelled(cityBuild, item, reason, engine)` and
   `emitBuildingComplete(cityBuild, built, engine)`, for clients.
+- `lib/placeWorkers`: for a computer player, putting the citizens at work on the land where they do the most good: with
+  the food the city wants left over, and beyond that whatever its `judge` weighs highest. As many go on working as did,
+  and specialists are left alone.
 - `lib/assignWorkers`: placing a city's citizens on its best tiles or as specialists (`assignWorkers`, `assignWorker`,
   `reassignWorkers`, `releaseCitizens`, `changeWorkedTile`, `addSpecialist`, `changeSpecialist`, `citizenCount` and
   the rest), lifted from library-city 0.1.4. With none of the rules below registered they do
